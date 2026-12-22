@@ -81,6 +81,10 @@ unsafe impl<const RECURSIVE: bool> lock_api::RawRwLock for RawRwLock<RECURSIVE> 
 
     #[inline]
     fn try_lock_exclusive(&self) -> Option<Self::ExclusiveGuard> {
+        // Avoid a failed atomic write attempt when readers hold the lock.
+        if cfg!(target_arch = "aarch64") && self.state.load(Ordering::Relaxed) != 0 {
+            return None;
+        }
         self.state
             .compare_exchange(0, WRITER_BIT, Ordering::Acquire, Ordering::Relaxed)
             .ok()?;
